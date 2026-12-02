@@ -616,6 +616,10 @@ ${items.join("\n\n")}
     location.replace(`#/p/${pick.id}/rec/${encodeURIComponent(scope)}/${L}`);
   }
 
+  // One spelling for sources: "IMO 2019 Shortlist A2" = "ISL 2019 A2", "Problem 4" = "P4", no commas.
+  const normSource = (s) => String(s).toLowerCase()
+    .replace(/\bimo\s+(\d{4})\s+shortlist\b/g, "isl $1").replace(/\bimo\s+shortlist\s+(\d{4})/g, "isl $1")
+    .replace(/\bproblem\s+(\d+)/g, "p$1").replace(/[,()]/g, " ").replace(/\s+/g, " ").trim();
   let searchIndex = null;
   function viewSearch(q) {
     document.getElementById("search-input").value = q;
@@ -626,7 +630,13 @@ ${items.join("\n\n")}
     }
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     const exact = byId.get(q.trim().toUpperCase());
-    const hits = terms.length ? searchIndex.filter(([, s]) => terms.every((w) => s.includes(w))).map(([p]) => p) : [];
+    // A query that names a source ("ISL 2015 A1", "IMO 2012 P4", "JBMO 2016") matches sources only, as
+    // whole words in order, so "A1" does not also find A10 or statements that mention a1.
+    const srcQ = normSource(q);
+    const srcRe = srcQ && /\d/.test(srcQ) && new RegExp("\\b" + srcQ.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\b.*\\b") + "\\b");
+    const bySource = srcRe ? problems.filter((p) => (p.source || "").split(";").some((s) => srcRe.test(normSource(s)))) : [];
+    const hits = bySource.length ? bySource
+      : terms.length ? searchIndex.filter(([, s]) => terms.every((w) => s.includes(w))).map(([p]) => p) : [];
     app.innerHTML = `
       <div class="crumbs"><a href="#/">${T("Home", "الرئيسية")}</a>${SEP()}${T("Search", "بحث")}</div>
       <h1>${T("Search", "بحث")}</h1>
